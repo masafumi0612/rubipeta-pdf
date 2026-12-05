@@ -43,7 +43,7 @@ function loaderOf(tokenizer: WordTokenizer) {
 }
 
 /** 学校 の語 */
-const SCHOOL = { surface: '学校', reading: 'がっこう', isUserFixed: false };
+const SCHOOL = { surface: '学校', reading: 'がっこう', isUserFixed: false, before: '', after: '' };
 
 describe('createReadingService', () => {
   it('文を渡したとき、文ごとにルビを付ける所を返す', async () => {

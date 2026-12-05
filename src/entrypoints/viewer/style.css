@@ -614,8 +614,21 @@ main {
 }
 
 .fix-caption,
-.fix-note {
+.fix-note,
+.fix-widen-label {
   color: var(--bar-text-sub);
+}
+
+/* 語に前後の字を足すボタン。名前を上に置き、ボタンを横に並べる */
+.fix-widen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fix-gap);
+  align-items: center;
+}
+
+.fix-widen-label {
+  flex-basis: 100%;
 }
 
 .fix-error,
