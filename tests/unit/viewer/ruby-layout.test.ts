@@ -25,7 +25,7 @@ const OPTIONS: RubyLayoutOptions = {
 };
 
 /** ルビのもとになった語（置き場所には使わない） */
-const WORD = { surface: '今日', reading: 'きょう', isUserFixed: false };
+const WORD = { surface: '今日', reading: 'きょう', isUserFixed: false, before: '', after: '' };
 
 /**
  * ルビを付ける所を作る。
@@ -202,7 +202,7 @@ describe('toPageBox', () => {
  * @returns 語
  */
 function wordOf(surface: string): RubyWord {
-  return { surface, reading: '', isUserFixed: false };
+  return { surface, reading: '', isUserFixed: false, before: '', after: '' };
 }
 
 /**

@@ -345,6 +345,18 @@
     "message": "読みを直す",
     "description": "読みを直す窓の見出しの、語の前に出す小さい字"
   },
+  "viewer_fix_widenLabel": {
+    "message": "言葉が途中で切れているとき",
+    "description": "読みを直す窓の、語に前後の字を足すボタンのまとまりの名前（例：令和 の 令 だけになったとき）"
+  },
+  "viewer_fix_addBefore": {
+    "message": "前の字を足す",
+    "description": "読みを直す窓で、語のすぐ前（縦書きは上）の字を1字足すボタン"
+  },
+  "viewer_fix_addAfter": {
+    "message": "後ろの字を足す",
+    "description": "読みを直す窓で、語のすぐ後ろ（縦書きは下）の字を1字足すボタン"
+  },
   "viewer_fix_readingLabel": {
     "message": "読み（ひらがな）",
     "description": "読みを直す窓の、読みの欄の名前"

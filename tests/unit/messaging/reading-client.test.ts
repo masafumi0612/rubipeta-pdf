@@ -15,7 +15,7 @@ const RESULT: ReadingResult = {
         end: 1,
         ruby: 'がっ',
         isAlways: false,
-        word: { surface: '学校', reading: 'がっこう', isUserFixed: false },
+        word: { surface: '学校', reading: 'がっこう', isUserFixed: false, before: '', after: '' },
       },
     ],
   ],

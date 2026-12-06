@@ -112,7 +112,9 @@ function isRubyWord(value: unknown): value is RubyWord {
     isRecord(value) &&
     isString(value.surface) &&
     isString(value.reading) &&
-    typeof value.isUserFixed === 'boolean'
+    typeof value.isUserFixed === 'boolean' &&
+    isString(value.before) &&
+    isString(value.after)
   );
 }
 

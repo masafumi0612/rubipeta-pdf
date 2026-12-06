@@ -13,7 +13,14 @@ const ALL: AnnotateOptions = { level: 'all', userDictionary: new Map() };
  * @returns ルビのもとになった語
  */
 function word(surface: string, reading: string, isUserFixed = false): RubyWord {
-  return { surface, reading, isUserFixed };
+  // 前後の字は、別のテストで確かめるので問わない
+  return {
+    surface,
+    reading,
+    isUserFixed,
+    before: expect.any(String) as string,
+    after: expect.any(String) as string,
+  };
 }
 
 /**
@@ -129,5 +136,19 @@ describe('annotate', () => {
       ALL,
     );
     expect(received).toEqual(['日']);
+  });
+
+  it('語のすぐ前と後ろの字を、4字まで、空白を越えずに持たせる', () => {
+    const tokenize = fixed(
+      token('あ', 'ア'),
+      token(' ', ' '),
+      token('令', 'リョウ'),
+      token('和年', 'カズトシ'),
+      token('度末の会議', 'ドマツノカイギ'),
+    );
+    const spans = annotate('あ 令和年度末の会議', tokenize, ALL);
+    const rei = spans.find((span) => span.word.surface === '令')?.word;
+    expect(rei?.before).toBe('');
+    expect(rei?.after).toBe('和年度末');
   });
 });

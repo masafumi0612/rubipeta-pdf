@@ -34,7 +34,7 @@ const READING: ReadingResult = {
         end: 2,
         ruby: 'きょう',
         isAlways: false,
-        word: { surface: '今日', reading: 'きょう', isUserFixed: false },
+        word: { surface: '今日', reading: 'きょう', isUserFixed: false, before: '', after: '' },
       },
     ],
   ],

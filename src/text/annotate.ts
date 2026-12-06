@@ -15,7 +15,19 @@ export interface RubyWord {
   readonly reading: string;
   /** 利用者が直した読みなら true */
   readonly isUserFixed: boolean;
+  /**
+   * 語のすぐ前の字（正規化した文のもの。CONTEXT_LENGTH 字まで。空白から前は入れない）。
+   * 語が途中で切れているとき、読みを直す窓で前の字を足して直すのに使う
+   */
+  readonly before: string;
+  /** 語のすぐ後ろの字（before と同じ決まり） */
+  readonly after: string;
 }
+
+/** 語の前後に持たせる字の数 */
+export const CONTEXT_LENGTH = 4;
+/** 前後の字を、ここで打ち切る（空白は言葉の切れ目なので越えない） */
+const CONTEXT_STOP = /\s/u;
 
 /** 文の中の、ルビを付ける1か所 */
 export interface RubySpan {
@@ -77,7 +89,7 @@ export function annotate(
   let position = 0;
   for (const word of applyFixups(tokenize(normalized), options.userDictionary)) {
     const result = splitReading(word);
-    const rubyWord = toRubyWord(word);
+    const rubyWord = toRubyWord(word, normalized, position);
     // 1字が何字にも広がった所（㍿ → 株式会社）では、習った字も含めて語全体の読みが要る
     const everyReading = judge(result, 'all');
     for (const [index, piece] of judge(result, options.level).entries()) {
@@ -150,8 +162,24 @@ function toSpan(group: Group): RubySpan[] {
 /**
  * 読みを直したあとの語を、ルビのもとになった語の形にする。
  * @param word 読みを直したあとの語
+ * @param normalized 正規化した文
+ * @param start 語の頭の位置（正規化した文の UTF-16 の番号）
  * @returns ルビのもとになった語
  */
-function toRubyWord(word: Word): RubyWord {
-  return { surface: word.surface, reading: word.reading, isUserFixed: word.source === 'user' };
+function toRubyWord(word: Word, normalized: string, start: number): RubyWord {
+  const end = start + word.surface.length;
+  // 2つの番号で表す字を半分で切らないよう、多めに切り出してから字の数で数える
+  const before = Array.from(normalized.slice(Math.max(0, start - CONTEXT_LENGTH * 2), start))
+    .slice(-CONTEXT_LENGTH)
+    .join('');
+  const after = Array.from(normalized.slice(end, end + CONTEXT_LENGTH * 2))
+    .slice(0, CONTEXT_LENGTH)
+    .join('');
+  return {
+    surface: word.surface,
+    reading: word.reading,
+    isUserFixed: word.source === 'user',
+    before: before.split(CONTEXT_STOP).at(-1) ?? '',
+    after: after.split(CONTEXT_STOP)[0] ?? '',
+  };
 }
