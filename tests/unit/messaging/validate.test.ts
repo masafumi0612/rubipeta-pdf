@@ -17,7 +17,7 @@ const REQUEST: ReadingRequest = {
   level: 'g3',
   userDictionary: [['林', 'はやし']],
 };
-const WORD = { surface: '学校', reading: 'がっこう', isUserFixed: false };
+const WORD = { surface: '学校', reading: 'がっこう', isUserFixed: false, before: '', after: '' };
 const SPAN = { start: 0, end: 1, ruby: 'がっ', isAlways: false, word: WORD };
 
 describe('LEVELS', () => {
