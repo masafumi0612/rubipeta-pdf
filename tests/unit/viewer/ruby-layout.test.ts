@@ -140,6 +140,23 @@ describe('layoutRubies', () => {
     expect(box?.shrink).toBeCloseTo(0.8);
   });
 
+  it('隣の列が一部の字の横だけ近いとき、同じ列のルビをそろえて小さくし、隣の列のルビは小さくしない', () => {
+    const glyphs = [...columnGlyphs('上下', 100, 500), ...columnGlyphs('隣', 114, 500)];
+    const spans = [
+      wordSpan(0, 1, 'うえ', wordOf('上')),
+      wordSpan(1, 2, 'した', wordOf('下')),
+      wordSpan(2, 3, 'となり', wordOf('隣')),
+    ];
+
+    const boxes = layoutRubies([blockOf(glyphs, 'vertical')], [spans], FRAME, OPTIONS);
+
+    expect(boxes.map((box) => [box.ruby, box.shrink])).toEqual([
+      ['うえ', expect.closeTo(0.8)],
+      ['した', expect.closeTo(0.8)],
+      ['となり', 1],
+    ]);
+  });
+
   it('描いた位置の箱が分かるとき、その箱に合わせる', () => {
     const block = blockOf(rowGlyphs('年', 50, 700), 'horizontal');
     const exact: Rect = { x1: 70, x2: 80, y1: 700, y2: 710 };
