@@ -30,7 +30,7 @@ function rubyBox(area: Rect, surface = '図鑑'): RubyBox {
     isSpread: false,
     isSerif: false,
     area,
-    word: { surface, reading: 'ずかん', isUserFixed: false },
+    word: { surface, reading: 'ずかん', isUserFixed: false, before: '', after: '' },
   };
 }
 

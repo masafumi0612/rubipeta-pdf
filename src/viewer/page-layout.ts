@@ -18,6 +18,7 @@ import type { Level, UserDictionary } from '@/text/types';
 
 import type { DrawRecorder } from './draw-recorder';
 import { type DrawnBox, type DrawnGlyph, snapGlyphs, toDrawnBoxes } from './glyph-snap';
+import { readBlocks, type ReadTexts } from './read-blocks';
 import { layoutRubies, type PageFrame, type RubyBox } from './ruby-layout';
 import { type SettingsChange, settingsChange } from './settings-change';
 import { createFailedPages } from './special-cases';
@@ -76,11 +77,7 @@ export interface PageLayoutsOptions {
    * @param userDictionary 直した読み
    * @returns 文ごとのルビを付ける所
    */
-  readonly readTexts?: (
-    texts: readonly string[],
-    level: Level,
-    userDictionary: UserDictionary,
-  ) => Promise<ReadingResult>;
+  readonly readTexts?: ReadTexts;
   /** 直した読みを渡すもの（テストで差しかえるため）。既定は保存してある直した読み */
   readonly userDictionary?: UserDictionaryFeed;
   /**
@@ -231,7 +228,7 @@ const log = createLogger('ruby-layer');
  * @returns 置き場所を出す部品
  */
 export function createPageLayouts(options: PageLayoutsOptions): PageLayouts {
-  const readTexts =
+  const readTexts: ReadTexts =
     options.readTexts ??
     ((texts, level, userDictionary) => requestReadings(texts, { level, userDictionary }));
   const dictionaryFeed = options.userDictionary ?? storedUserDictionary;
@@ -290,11 +287,7 @@ export function createPageLayouts(options: PageLayoutsOptions): PageLayouts {
     const used = dictionary;
     if (page.blocks.length === 0) return { page, spans: [], level, dictionary: used };
     const startedAt = performance.now();
-    const result = await readTexts(
-      page.blocks.map((block) => block.text),
-      level,
-      used,
-    );
+    const result = await readBlocks(page.blocks, readTexts, level, used);
     performance.measure(READINGS_MEASURE, { start: startedAt });
     if (!result.ok) {
       log.error('読みを出せなかったので、ルビを付けずに出します', result.error);
@@ -339,8 +332,9 @@ export function createPageLayouts(options: PageLayoutsOptions): PageLayouts {
     const result: ReadingResult =
       targets.length === 0
         ? { ok: true, value: [] }
-        : await readTexts(
-            targets.map(({ block }) => block.text),
+        : await readBlocks(
+            targets.map(({ block }) => block),
+            readTexts,
             level,
             used,
           );

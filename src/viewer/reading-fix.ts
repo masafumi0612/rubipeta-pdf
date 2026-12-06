@@ -13,6 +13,7 @@ import {
   type UserDictionaryEntry,
 } from '@/settings/dictionary-entry';
 import type { RubyWord } from '@/text/annotate';
+import { toHiragana } from '@/text/kana';
 
 /** 文言のキー */
 type MessageName = Parameters<typeof browser.i18n.getMessage>[0];
@@ -32,7 +33,17 @@ export interface ReadingFixForm {
   readonly reading: string;
   /** 直した読みのある語なら true（「元に戻す」を出す） */
   readonly canRestore: boolean;
+  /** 語の前に足せる字（文の中で、語のすぐ前の字） */
+  readonly before: string;
+  /** 語の後ろに足せる字（文の中で、語のすぐ後ろの字） */
+  readonly after: string;
 }
+
+/** 語に字を足す向き。文の中の前（縦書きなら上）か後ろか */
+export type WidenSide = 'before' | 'after';
+
+/** 仮名だけの1字 */
+const KANA = /^[\p{Script=Hiragana}\p{Script=Katakana}]$/u;
 
 /** 読みを直すのを受け付けなかった理由。語そのものが入れられない（surface）か、読みが決まりに合わない（reading） */
 export type ReadingFixError =
@@ -45,7 +56,44 @@ export type ReadingFixError =
  * @returns 窓に出すもの
  */
 export function readingFixFormOf(word: RubyWord): ReadingFixForm {
-  return { surface: word.surface, reading: word.reading, canRestore: word.isUserFixed };
+  return {
+    surface: word.surface,
+    reading: word.reading,
+    canRestore: word.isUserFixed,
+    before: word.before,
+    after: word.after,
+  };
+}
+
+/**
+ * 語に、前か後ろの字を1字足す。言葉の途中で切れた語（令和 の 令 だけ）を、正しい範囲にして直すのに使う。
+ * 足した字が仮名なら読みにも足す。漢字なら読みは分からないので、今の読みのままにする（利用者が直す）。
+ * 足した語に直した読みがあるかは分からないので、「元に戻す」は出さない。
+ * @param form 今の窓に出しているもの
+ * @param side 足す向き
+ * @returns 字を足したもの。足せる字がなければ undefined
+ */
+export function widenReadingFix(form: ReadingFixForm, side: WidenSide): ReadingFixForm | undefined {
+  const chars = Array.from(side === 'before' ? form.before : form.after);
+  const added = side === 'before' ? chars.at(-1) : chars[0];
+  if (added === undefined) return undefined;
+  const addedReading = KANA.test(added) ? toHiragana(added) : '';
+  const rest = side === 'before' ? chars.slice(0, -1) : chars.slice(1);
+  return side === 'before'
+    ? {
+        surface: added + form.surface,
+        reading: addedReading + form.reading,
+        canRestore: false,
+        before: rest.join(''),
+        after: form.after,
+      }
+    : {
+        surface: form.surface + added,
+        reading: form.reading + addedReading,
+        canRestore: false,
+        before: form.before,
+        after: rest.join(''),
+      };
 }
 
 /**

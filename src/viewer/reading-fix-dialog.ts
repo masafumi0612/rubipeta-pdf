@@ -12,6 +12,8 @@ import {
   type ReadingFixError,
   type ReadingFixForm,
   readingFixFormOf,
+  widenReadingFix,
+  type WidenSide,
 } from './reading-fix';
 import type { PlacedRuby } from './ruby-hit';
 import type { Box } from './transform';
@@ -112,13 +114,22 @@ export function createReadingFixDialog(returnFocus: () => void): ReadingFixDialo
     created.type = 'button';
     return created;
   };
+  // 言葉が途中で切れているとき（令和 の 令 だけ）に、前後の字を足して直せるようにする
+  const widen = element('div', 'fix-widen');
+  widen.setAttribute('role', 'group');
+  const widenLabel = element('span', 'fix-widen-label', text('viewer_fix_widenLabel'));
+  widenLabel.id = 'fix-widen-label';
+  widen.setAttribute('aria-labelledby', 'fix-widen-label');
+  const addBefore = button('viewer_fix_addBefore', 'notice-button fix-add');
+  const addAfter = button('viewer_fix_addAfter', 'notice-button fix-add');
+  widen.append(widenLabel, addBefore, addAfter);
   const restore = button('viewer_fix_restore', 'notice-button fix-restore');
   const cancel = button('viewer_fix_cancel', 'notice-button');
   const save = button('viewer_fix_save', 'fix-save');
   save.type = 'submit';
   const actions = element('div', 'fix-actions');
   actions.append(restore, cancel, save);
-  form.append(title, label, input, error, note, actions);
+  form.append(title, widen, label, input, error, note, actions);
   dialog.append(form);
   // 保存したことの知らせ。窓を閉じたあとも読み上げられるよう、窓の外に置く
   const status = element('p', 'fix-status');
@@ -155,9 +166,46 @@ export function createReadingFixDialog(returnFocus: () => void): ReadingFixDialo
     }, STATUS_MS);
   };
 
+  // 窓に出している語を見せる。足せる字がない向きのボタンは止める
+  const show = (shown: ReadingFixForm): void => {
+    word.textContent = shown.surface;
+    restore.hidden = !shown.canRestore;
+    addBefore.disabled = shown.before === '';
+    addAfter.disabled = shown.after === '';
+  };
+
   const setBusy = (isBusy: boolean): void => {
     for (const control of [input, restore, cancel, save]) control.disabled = isBusy;
+    if (isBusy) {
+      addBefore.disabled = true;
+      addAfter.disabled = true;
+    } else if (current !== undefined) {
+      show(current);
+    }
   };
+
+  const addChar = (side: WidenSide): void => {
+    if (current === undefined) return;
+    const widened = widenReadingFix(current, side);
+    if (widened === undefined) return;
+    // 仮名を足したときだけ読みも足す。利用者が書きかけた読みは、漢字を足しても残す
+    const added = widened.reading.length - current.reading.length;
+    if (added > 0) {
+      input.value =
+        side === 'before'
+          ? widened.reading.slice(0, added) + input.value
+          : input.value + widened.reading.slice(-added);
+    }
+    current = widened;
+    show(widened);
+    showError(undefined);
+  };
+  addBefore.addEventListener('click', () => {
+    addChar('before');
+  });
+  addAfter.addEventListener('click', () => {
+    addChar('after');
+  });
 
   // 保存か削除をして、うまくいけば窓を閉じて知らせる。失敗したら窓を開いたまま、理由を出す
   const run = (work: Promise<unknown>, done: string): void => {
@@ -212,9 +260,7 @@ export function createReadingFixDialog(returnFocus: () => void): ReadingFixDialo
     open(ruby) {
       current = readingFixFormOf(ruby.box.word);
       target = ruby.rect;
-      word.textContent = current.surface;
       input.value = current.reading;
-      restore.hidden = !current.canRestore;
       showError(undefined);
       setBusy(false);
       dialog.showModal();
