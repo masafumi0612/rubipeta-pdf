@@ -393,6 +393,21 @@ main {
   justify-content: space-around;
 }
 
+/* 読み上げている所。ルビの層と同じ決まりで紙面に重ね、選ぶ・押す対象にしない */
+.read-aloud-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.read-aloud-layer > div {
+  position: absolute;
+  background: rgb(255 214 0 / 35%);
+  mix-blend-mode: multiply;
+}
+
 /* 文字の向きを直すモード。バーを青にして、変わったことが分かるようにする */
 .bar--editing {
   background: var(--edit-bar-background);

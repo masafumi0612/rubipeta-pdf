@@ -11,6 +11,18 @@
     "message": "ルビぺたPDF",
     "description": "リーダーのタブの名前。PDF を開く前に出る"
   },
+  "viewer_bar_readAloud": {
+    "message": "読み上げる",
+    "description": "リーダーのバーのボタン。いま見ているページを端末の中の声で読み上げる"
+  },
+  "viewer_bar_readStop": {
+    "message": "読み上げを止める",
+    "description": "読み上げている間の、同じボタンの文字"
+  },
+  "viewer_notice_noVoice": {
+    "message": "この端末には日本語の声がないので、読み上げられません。端末の設定で日本語の声を追加すると使えます。",
+    "description": "端末の中の日本語の声がないときの案内"
+  },
   "viewer_bar_openFile": {
     "message": "ファイルを開く",
     "description": "リーダーのバーのボタン。パソコンの PDF を選ぶ"
