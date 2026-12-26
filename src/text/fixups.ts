@@ -5,6 +5,7 @@ import { toHiragana } from './kana';
 import { getKanjiInfo } from './kanji-data';
 import { parseTsv } from './tsv';
 import type { Token, UserDictionary, Word } from './types';
+import { readSoilOrSaturday } from './weekday';
 
 /** 読みを直す語が、前の語・後ろの語・その語そのものに求める条件 */
 export interface FixCondition {
@@ -105,8 +106,9 @@ export const READING_FIXES: ReadingFixTable = parseReadingFixes(readingFixesTsv)
  * 1. 利用者の辞書（いくつかの語をつないだ書き方にも当てる。いちばん長いもの）
  * 2. 数＋助数詞（一本 → いっぽん）
  * 3. よく間違える語の表（いくつかの語をつないだ書き方にも当てる。いちばん長いもの。前後の語で読みを決める行もある）
- * 4. 読みの分からない字を含む漢字の続きに、常用漢字表の音を当てたもの（全問必答 → ぜんもんひっとう）
- * 5. kuromoji の読みを平仮名にしたもの
+ * 4. 1字の「土」を、曜日の ど か、地面の つち に決めたもの
+ * 5. 読みの分からない字を含む漢字の続きに、常用漢字表の音を当てたもの（全問必答 → ぜんもんひっとう）
+ * 6. kuromoji の読みを平仮名にしたもの
  * @param tokens kuromoji の語の並び
  * @param userDictionary 利用者が直した読み・足した言葉
  * @param fixTable よく間違える語の表（テストで差しかえるため）
@@ -134,6 +136,7 @@ export function applyFixups(
           fixTable.get(surface)?.find((fix) => isConditionMet(fix.condition, tokens, start, end))
             ?.reading,
       ) ??
+      matchSoilOrSaturday(tokens, start) ??
       matchGuess(tokens, start) ??
       fromKuromoji(tokens, start);
     words.push(match.word);
@@ -295,6 +298,20 @@ function isTextMatch(
   const isMatch = isBefore ? joined.endsWith(text) : joined.startsWith(text);
   // つないだ長さが書き方と同じなら、遠い側の端は語の切れ目にある
   return isMatch && (isPartial || joined.length === text.length);
+}
+
+/**
+ * start の語が1字の「土」なら、前後の書き方から読みを決める。
+ * @param tokens 語の並び
+ * @param start 語の位置
+ * @returns 読みを決めた語。「土」でないときと、決めないときは undefined
+ */
+function matchSoilOrSaturday(tokens: readonly Token[], start: number): Match | undefined {
+  const surface = tokens[start]?.surface;
+  const reading = readSoilOrSaturday(tokens, start);
+  return surface === undefined || reading === undefined
+    ? undefined
+    : { word: { surface, reading, source: 'rule' }, end: start + 1 };
 }
 
 /**
