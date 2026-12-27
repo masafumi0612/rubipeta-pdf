@@ -1,5 +1,6 @@
 // ルビを付ける所（文の位置）を、紙面の上の箱にする。
 // 縦書きは字の右、横書きは字の上に置く。行間がせまく隣の行に重なるときは、ルビを少し小さくする。
+// 小さくするときは、同じ行のルビをそろえて同じ割合にする（一部だけ小さいと、ふぞろいに見えるため）。
 // 同じ行の中では、隣のルビと重ならないように、まとめる・ずらす・縮める（ruby-line-fit.ts）。
 // 箱はページの左上からの長さ（PDF の単位）で出し、画面では pdf.js の倍率（--total-scale-factor）をかける。
 import { unionRect } from '@/pdf/rect';
@@ -106,6 +107,8 @@ interface Piece {
   /** 親字の半分より多くが明朝なら true */
   readonly isSerif: boolean;
   readonly isSpread: boolean;
+  /** 同じ語の字のルビをまとめたものなら true（字が親字より短ければ均等に並べる） */
+  readonly isMerged: boolean;
   /** layoutRubies が返す並びでの順 */
   readonly order: number;
 }
@@ -151,8 +154,8 @@ export function layoutRubies(
   }
   const placed: { order: number; box: RubyBox }[] = [];
   for (const line of lines.values()) {
-    const sorted = line.toSorted((a, b) => middleOf(a) - middleOf(b));
-    const pieces = mergeSameWord(sorted, context);
+    const sorted = evenShrink(line.toSorted((a, b) => middleOf(a) - middleOf(b)));
+    const pieces = evenShrink(mergeSameWord(sorted, context));
     const fits = fitLine(pieces.map(toLineRuby));
     for (const [index, piece] of pieces.entries()) {
       const fit = fits[index];
@@ -256,7 +259,6 @@ function makePiece(
   const length = Math.max(baseLength, charCount(segment) * fullSize);
   const room = roomOutside(base, length, isVertical, baseSize, context.obstacles);
   const shrink = room < fullSize ? Math.max(room / fullSize, MIN_SHRINK) : 1;
-  const isSpread = isMerged && charCount(segment) * fullSize * shrink <= baseLength + EPSILON;
   const serifCount = segment.glyphs.filter(context.options.isSerif).length;
   return {
     segment,
@@ -267,9 +269,53 @@ function makePiece(
     fullSize,
     shrink,
     isSerif: serifCount * 2 > segment.glyphs.length,
-    isSpread,
+    isSpread: isSpreadable(segment, fullSize, shrink, baseLength, isMerged),
+    isMerged,
     order,
   };
+}
+
+/**
+ * まとめたルビの字を、親字の長さに均等に並べるか。字が親字より短いときだけ並べる。
+ * @param segment 行の中の1つ分
+ * @param fullSize 縮める前のルビの字の大きさ
+ * @param shrink 縮める割合
+ * @param baseLength 親字の長さ
+ * @param isMerged 同じ語の字のルビをまとめたものか
+ * @returns 均等に並べるなら true
+ */
+function isSpreadable(
+  segment: RubySegment,
+  fullSize: number,
+  shrink: number,
+  baseLength: number,
+  isMerged: boolean,
+): boolean {
+  return isMerged && charCount(segment) * fullSize * shrink <= baseLength + EPSILON;
+}
+
+/**
+ * 同じ行のルビの、行間に合わせて縮める割合を、いちばん小さいものにそろえる。
+ * @param pieces 同じ行のルビ
+ * @returns 縮める割合をそろえたルビ（pieces と同じ順）
+ */
+function evenShrink(pieces: readonly Piece[]): Piece[] {
+  const shrink = Math.min(...pieces.map((piece) => piece.shrink));
+  return pieces.map((piece) =>
+    piece.shrink === shrink
+      ? piece
+      : {
+          ...piece,
+          shrink,
+          isSpread: isSpreadable(
+            piece.segment,
+            piece.fullSize,
+            shrink,
+            lengthAlong(piece.base, piece.isVertical),
+            piece.isMerged,
+          ),
+        },
+  );
 }
 
 /**
