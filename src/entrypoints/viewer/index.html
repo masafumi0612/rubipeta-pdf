@@ -100,6 +100,7 @@
             <path d="M9 6l6 6-6 6" />
           </svg>
         </button>
+        <button id="read-aloud" class="bar-button" type="button" hidden></button>
         <button id="export-pdf" class="bar-button bar-export" type="button" hidden>
           <svg
             class="bar-export-icon"
@@ -146,6 +147,10 @@
         <p id="export-text" class="notice-text"></p>
         <button id="export-stop" class="bar-button notice-button" type="button"></button>
         <button id="export-close" class="bar-button notice-button" type="button"></button>
+      </div>
+      <div id="no-voice-notice" class="notice" hidden>
+        <p id="no-voice-text" class="notice-text" role="status"></p>
+        <button id="no-voice-close" class="bar-button notice-button" type="button"></button>
       </div>
       <div id="no-text-notice" class="notice" hidden>
         <p id="no-text-text" class="notice-text" role="status"></p>

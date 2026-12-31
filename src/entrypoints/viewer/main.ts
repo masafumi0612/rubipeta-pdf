@@ -7,6 +7,7 @@ import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { browser } from 'wxt/browser';
 
 import { createLogger } from '@/log';
+import { requestReadings } from '@/messaging/reading-client';
 import { withTimeout } from '@/messaging/timeout';
 import { requestJump } from '@/options/jump';
 import { allowNativeView } from '@/redirect/skip';
@@ -38,6 +39,8 @@ import {
 } from '@/viewer/page-window';
 import { watchPixelSnap } from '@/viewer/pixel-snap';
 import { createPrintNotice, isPrintShortcut } from '@/viewer/print-notice';
+import { createReadAloud } from '@/viewer/read-aloud';
+import { showHighlight } from '@/viewer/read-aloud-highlight';
 import { createReadingFixDialog } from '@/viewer/reading-fix-dialog';
 import { rubyAmountLabel } from '@/viewer/ruby-amount';
 import { createRubyExportUi } from '@/viewer/ruby-export-ui';
@@ -51,6 +54,8 @@ import {
   readViewerParams,
 } from '@/viewer/source';
 import { isImageOnlyDocument } from '@/viewer/special-cases';
+import { textPage, uprightFrame } from '@/viewer/upright';
+import { storedUserDictionary } from '@/viewer/user-dictionary-feed';
 
 /** 文言のキー */
 type MessageName = Parameters<typeof browser.i18n.getMessage>[0];
@@ -95,6 +100,10 @@ const rotate = requireElement('rotate', HTMLButtonElement);
 const rotateLabel = requireElement('rotate-label', HTMLSpanElement);
 const rubyAmount = requireElement('ruby-amount', HTMLButtonElement);
 const rubyAmountText = requireElement('ruby-amount-text', HTMLSpanElement);
+const readAloudButton = requireElement('read-aloud', HTMLButtonElement);
+const noVoiceNotice = requireElement('no-voice-notice', HTMLDivElement);
+const noVoiceText = requireElement('no-voice-text', HTMLParagraphElement);
+const noVoiceClose = requireElement('no-voice-close', HTMLButtonElement);
 const exportPdf = requireElement('export-pdf', HTMLButtonElement);
 const exportPdfLabel = requireElement('export-pdf-label', HTMLSpanElement);
 const exportNotice = requireElement('export-notice', HTMLDivElement);
@@ -277,6 +286,34 @@ const rubyExport = createRubyExportUi({
     printNotice.open(reason);
   },
 });
+const readAloud = createReadAloud({
+  loadPage: async () => {
+    const pageNumber = viewer.currentPageNumber;
+    // まだ読んでいないページでも読み上げられるよう、先に置き場所まで出しておく
+    await pageLayouts.layoutPage(pageNumber);
+    return { pageNumber, blocks: pageLayouts.blocksOf(pageNumber) };
+  },
+  readTexts: (texts, level, userDictionary) => requestReadings(texts, { level, userDictionary }),
+  loadDictionary: () => storedUserDictionary.load(),
+  highlight: (pageNumber, chunk, isVertical) => {
+    const view = viewer.getPageView(pageNumber - 1) as RubyPageView | undefined;
+    const page = view && {
+      div: view.div,
+      viewport: view.viewport,
+      frame: uprightFrame(textPage(view.pdfPage)),
+      rotate: textPage(view.pdfPage).rotate,
+    };
+    showHighlight(page, chunk, isVertical);
+  },
+  onStateChange: (isReading) => {
+    readAloudButton.textContent = message(
+      isReading ? 'viewer_bar_readStop' : 'viewer_bar_readAloud',
+    );
+  },
+  onNoVoice: () => {
+    noVoiceNotice.hidden = false;
+  },
+});
 // 描く順番の部品（PDFViewer が作る）は、描くのが止まって 30 秒たったら onIdle を呼ぶ（pdf.js の本家と同じ）。
 // そのときに片づける（idle-cleanup.ts）。型の定義では onIdle が null だけなので、形を足して渡す
 (viewer.renderingQueue as unknown as { onIdle: (() => void) | null }).onIdle = createIdleCleanup({
@@ -319,6 +356,9 @@ rotate.title = message('viewer_bar_rotateTitle');
 showRubyAmount(initialSettings.level);
 rubyAmount.title = message('viewer_bar_rubyAmountTitle');
 rubyAmount.hidden = false;
+readAloudButton.textContent = message('viewer_bar_readAloud');
+noVoiceText.textContent = message('viewer_notice_noVoice');
+noVoiceClose.textContent = message('viewer_notice_close');
 exportPdfLabel.textContent = message('viewer_bar_exportPdf');
 exportPdf.title = message('viewer_bar_exportPdfTitle');
 exportStop.textContent = message('viewer_export_stop');
@@ -388,6 +428,8 @@ function exitDirectionEditing(): void {
 function resetNotices(): void {
   exitDirectionEditing();
   rubyExport.reset();
+  readAloud.stop();
+  noVoiceNotice.hidden = true;
   hidePasswordForm();
   hasTextByPage.clear();
   isNoTextDismissed = false;
@@ -399,6 +441,7 @@ function setDocumentShown(isShown: boolean): void {
   pageGroup.hidden = !isShown;
   zoomGroup.hidden = !isShown;
   exportPdf.hidden = !isShown;
+  readAloudButton.hidden = !isShown;
 }
 
 function setNativeUrl(source: PdfSource): void {
@@ -618,6 +661,20 @@ fileInput.addEventListener('change', () => {
   openFiles(fileInput.files ?? undefined);
   // 同じファイルを選び直しても change が来るようにする
   fileInput.value = '';
+});
+readAloudButton.addEventListener('click', () => {
+  noVoiceNotice.hidden = true;
+  readAloud.toggle().catch((error: unknown) => {
+    log.error('読み上げの途中で予想外の失敗がありました', error);
+  });
+});
+noVoiceClose.addEventListener('click', () => {
+  noVoiceNotice.hidden = true;
+  container.focus();
+});
+// 画面を閉じても声が残らないようにする
+window.addEventListener('pagehide', () => {
+  readAloud.stop();
 });
 exportPdf.addEventListener('click', () => {
   rubyExport.start();
